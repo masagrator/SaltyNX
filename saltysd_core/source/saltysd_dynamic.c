@@ -50,11 +50,9 @@ bool relr_available = false;
 
 static uint64_t SaltySDCore_GetNumSyms(const uint32_t* hash, const uint32_t* gnu_hash, const void* symtab, const void* strtab, size_t sym_size)
 {
-	if (hash)
-		return hash[1];
+	if (hash) return hash[1];
 
-	if (gnu_hash)
-	{
+	if (gnu_hash) {
 		uint32_t nbuckets = gnu_hash[0];
 		uint32_t symoffset = gnu_hash[1];
 		#if defined(SWITCH32) || defined(OUNCE32)
@@ -65,14 +63,11 @@ static uint64_t SaltySDCore_GetNumSyms(const uint32_t* hash, const uint32_t* gnu
 		const uint32_t* chains = &buckets[nbuckets];
 
 		uint32_t last_sym = 0;
-		for (uint32_t i = 0; i < nbuckets; i++)
-		{
-			if (buckets[i] > last_sym)
-				last_sym = buckets[i];
+		for (uint32_t i = 0; i < nbuckets; i++) {
+			if (buckets[i] > last_sym) last_sym = buckets[i];
 		}
 
-		if (last_sym < symoffset)
-			return symoffset;
+		if (last_sym < symoffset) return symoffset;
 
 		while (!(chains[last_sym - symoffset] & 1))
 			last_sym++;
