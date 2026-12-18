@@ -48,6 +48,36 @@ int32_t num_replaced_symbols = 0;
 
 bool relr_available = false;
 
+static uint64_t SaltySDCore_GetNumSyms(const uint32_t* hash, const uint32_t* gnu_hash, const void* symtab, const void* strtab, size_t sym_size)
+{
+	if (hash) return hash[1];
+
+	if (gnu_hash) {
+		uint32_t nbuckets = gnu_hash[0];
+		uint32_t symoffset = gnu_hash[1];
+		#if defined(SWITCH32) || defined(OUNCE32)
+		const uint32_t* buckets = &gnu_hash[4 + gnu_hash[2]];
+		#else
+		const uint32_t* buckets = &gnu_hash[4 + (gnu_hash[2] * 2)];
+		#endif
+		const uint32_t* chains = &buckets[nbuckets];
+
+		uint32_t last_sym = 0;
+		for (uint32_t i = 0; i < nbuckets; i++) {
+			if (buckets[i] > last_sym) last_sym = buckets[i];
+		}
+
+		if (last_sym < symoffset) return symoffset;
+
+		while (!(chains[last_sym - symoffset] & 1))
+			last_sym++;
+
+		return (uint64_t)last_sym + 1;
+	}
+
+	return ((void*)strtab - (void*)symtab) / sym_size;
+}
+
 uintptr_t SaltySDCore_GetSymbolAddr(void* base, const char* name)
 {
 	#if defined(SWITCH32) || defined(OUNCE32)
@@ -58,6 +88,8 @@ uintptr_t SaltySDCore_GetSymbolAddr(void* base, const char* name)
 	const Elf64_Sym* symtab = NULL;
 	#endif
 	const char* strtab = NULL;
+	const uint32_t* hash = NULL;
+	const uint32_t* gnu_hash = NULL;
 	
 	uint64_t numsyms = 0;
 	
@@ -83,6 +115,12 @@ uintptr_t SaltySDCore_GetSymbolAddr(void* base, const char* name)
 			case DT_STRTAB:
 				strtab = (const char*)(base + dyn->d_un.d_ptr);
 				break;
+			case DT_HASH:
+				hash = (const uint32_t*)(base + dyn->d_un.d_ptr);
+				break;
+			case DT_GNU_HASH:
+				gnu_hash = (const uint32_t*)(base + dyn->d_un.d_ptr);
+				break;
 			case DT_RELA:
 				break;
 			case DT_RELR:
@@ -95,9 +133,9 @@ uintptr_t SaltySDCore_GetSymbolAddr(void* base, const char* name)
 	}
 	
 	#if defined(SWITCH32) || defined(OUNCE32)
-	numsyms = ((void*)strtab - (void*)symtab) / sizeof(Elf32_Sym);
+	numsyms = SaltySDCore_GetNumSyms(hash, gnu_hash, symtab, strtab, sizeof(Elf32_Sym));
 	#else
-	numsyms = ((void*)strtab - (void*)symtab) / sizeof(Elf64_Sym);
+	numsyms = SaltySDCore_GetNumSyms(hash, gnu_hash, symtab, strtab, sizeof(Elf64_Sym));
 	#endif
 
 	for (int i = 0; i < numsyms; i++)
@@ -182,6 +220,8 @@ void SaltySDCore_ReplaceModuleImport(void* base, const char* name, void* newfunc
 	#else
 	dyn = (const Elf64_Dyn*)((void*)modheader + modheader->dynamic);
 	#endif
+	const uint32_t* hash = NULL;
+	const uint32_t* gnu_hash = NULL;
 
 	for (; dyn->d_tag != DT_NULL; dyn++)
 	{
@@ -196,6 +236,12 @@ void SaltySDCore_ReplaceModuleImport(void* base, const char* name, void* newfunc
 				break;
 			case DT_STRTAB:
 				strtab = (char*)(base + dyn->d_un.d_ptr);
+				break;
+			case DT_HASH:
+				hash = (const uint32_t*)(base + dyn->d_un.d_ptr);
+				break;
+			case DT_GNU_HASH:
+				gnu_hash = (const uint32_t*)(base + dyn->d_un.d_ptr);
 				break;
 			#if defined(SWITCH32) || defined(OUNCE32)
 			case DT_REL:
@@ -233,9 +279,9 @@ void SaltySDCore_ReplaceModuleImport(void* base, const char* name, void* newfunc
 	}
 	
 	#if defined(SWITCH32) || defined(OUNCE32)
-	size_t numsyms = ((void*)strtab - (void*)symtab) / sizeof(Elf32_Sym);
+	size_t numsyms = SaltySDCore_GetNumSyms(hash, gnu_hash, symtab, strtab, sizeof(Elf32_Sym));
 	#else
-	size_t numsyms = ((void*)strtab - (void*)symtab) / sizeof(Elf64_Sym);
+	size_t numsyms = SaltySDCore_GetNumSyms(hash, gnu_hash, symtab, strtab, sizeof(Elf64_Sym));
 	#endif
 
 	if (!update) {
