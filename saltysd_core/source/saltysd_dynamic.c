@@ -121,13 +121,7 @@ uintptr_t SaltySDCore_GetSymbolAddr(void* base, const char* name)
 			case DT_GNU_HASH:
 				gnu_hash = (const uint32_t*)(base + dyn->d_un.d_ptr);
 				break;
-			case DT_RELA:
-				break;
-			case DT_RELR:
-				break;
-			case DT_RELRSZ:
-				break;
-			case DT_RELASZ:
+			default: //REL, RELSZ, RELA, RELASZ, RELR, RELRSZ, PLTRELSZ
 				break;
 		}
 	}
@@ -257,8 +251,6 @@ void SaltySDCore_ReplaceModuleImport(void* base, const char* name, void* newfunc
 			case DT_RELR:
 				relr_available = true;
 				break;
-			case DT_RELRSZ:
-				break;
 			case DT_RELASZ:
 				relasz += dyn->d_un.d_val / sizeof(Elf64_Rela);
 				break;
@@ -269,6 +261,8 @@ void SaltySDCore_ReplaceModuleImport(void* base, const char* name, void* newfunc
 				#else
 				relasz += dyn->d_un.d_val / sizeof(Elf64_Rela);
 				#endif
+				break;
+			case DT_RELRSZ:
 				break;
 		}
 	}
