@@ -1,10 +1,5 @@
 #include <elf.h>
 
-#if defined(SWITCH) || defined(OUNCE)
-#define DT_RELRENT	37
-typedef Elf64_Xword Elf64_Relr;
-#endif
-
 #if defined(SWITCH32)
 #include <switch_min.h>
 #elif defined(SWITCH)
